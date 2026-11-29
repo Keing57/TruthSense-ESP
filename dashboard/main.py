@@ -88,13 +88,23 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.sensitivity_label)
         self.sidebar_layout.addWidget(self.sensitivity_slider)
 
+        right_widget = QWidget()
+        right_layout = QVBoxLayout(right_widget)
+
+        self.status_label = QLabel("STATUS: NORMAL")
+        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setStyleSheet("background-color: #2b2b2b; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
+
         self.plot_widget = pg.PlotWidget()
         self.plot_widget.setBackground("#121212")
         self.plot_widget.showGrid(x=True, y=True, alpha=0.3)
         self.plot_widget.addLegend()
 
+        right_layout.addWidget(self.status_label)
+        right_layout.addWidget(self.plot_widget, stretch=1)
+
         main_layout.addWidget(self.sidebar_widget)
-        main_layout.addWidget(self.plot_widget, stretch=1)
+        main_layout.addWidget(right_widget, stretch=1)
 
         self.max_points = 200
         self.data_filtered = [0] * self.max_points
@@ -150,6 +160,22 @@ class MainWindow(QMainWindow):
 
         self.curve_filtered.setData(self.data_filtered)
         self.curve_baseline.setData(self.data_baseline)
+
+        threshold_pct = self.sensitivity_slider.value() / 100.0
+        is_lie = False
+        if self.current_baseline > 0:
+            diff = abs(filtered_val - self.current_baseline)
+            if diff >= (self.current_baseline * threshold_pct):
+                is_lie = True
+
+        if is_lie:
+            self.status_label.setText("LIE DETECTED!")
+            self.status_label.setStyleSheet("background-color: #d32f2f; color: #ffffff; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
+            self.plot_widget.setBackground("#3b1111")
+        else:
+            self.status_label.setText("STATUS: NORMAL")
+            self.status_label.setStyleSheet("background-color: #2b2b2b; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
+            self.plot_widget.setBackground("#121212")
 
     def closeEvent(self, event):
         if self.serial_thread and self.serial_thread.isRunning():
