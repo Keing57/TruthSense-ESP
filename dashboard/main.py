@@ -81,12 +81,17 @@ class MainWindow(QMainWindow):
         self.sensitivity_slider.setValue(20)
         self.sensitivity_slider.valueChanged.connect(self.update_sensitivity_label)
 
+        self.recalibrate_btn = QPushButton("Recalibrate Baseline")
+        self.recalibrate_btn.clicked.connect(self.recalibrate_baseline)
+
         self.sidebar_layout.addWidget(self.port_label)
         self.sidebar_layout.addWidget(self.port_combo)
         self.sidebar_layout.addWidget(self.connect_btn)
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.sensitivity_label)
         self.sidebar_layout.addWidget(self.sensitivity_slider)
+        self.sidebar_layout.addSpacing(15)
+        self.sidebar_layout.addWidget(self.recalibrate_btn)
 
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
@@ -110,6 +115,7 @@ class MainWindow(QMainWindow):
         self.data_filtered = [0] * self.max_points
         self.data_baseline = [0] * self.max_points
         self.current_baseline = 0
+        self.manual_baseline = False
 
         pen_filtered = pg.mkPen(color=(0, 255, 100), width=3)
         pen_baseline = pg.mkPen(color=(255, 215, 0), width=2, style=Qt.DashLine)
@@ -121,6 +127,15 @@ class MainWindow(QMainWindow):
 
     def update_sensitivity_label(self, value):
         self.sensitivity_label.setText(f"Sensitivity: {value}%")
+
+    def recalibrate_baseline(self):
+        recent_data = self.data_filtered[-50:]
+        if recent_data:
+            new_baseline = sum(recent_data) / len(recent_data)
+            self.current_baseline = new_baseline
+            self.manual_baseline = True
+            self.data_baseline = [new_baseline] * len(self.data_baseline)
+            self.curve_baseline.setData(self.data_baseline)
 
     def refresh_ports(self):
         self.port_combo.clear()
@@ -147,8 +162,11 @@ class MainWindow(QMainWindow):
 
     def handle_data(self, data):
         filtered_val = data.get("filtered", data.get("raw", 0))
-        baseline_val = data.get("baseline", self.current_baseline)
-        self.current_baseline = baseline_val
+        if not self.manual_baseline:
+            baseline_val = data.get("baseline", self.current_baseline)
+            self.current_baseline = baseline_val
+        else:
+            baseline_val = self.current_baseline
 
         self.data_filtered.append(filtered_val)
         if len(self.data_filtered) > self.max_points:
