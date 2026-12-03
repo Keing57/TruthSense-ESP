@@ -1,5 +1,6 @@
 import sys
 import json
+import time
 import serial
 import serial.tools.list_ports
 from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider
@@ -54,6 +55,7 @@ class MainWindow(QMainWindow):
             QComboBox { background-color: #2b2b2b; color: #ffffff; padding: 6px; border: 1px solid #444; border-radius: 4px; }
             QPushButton { background-color: #007acc; color: #ffffff; padding: 8px; border: none; border-radius: 4px; font-weight: bold; }
             QPushButton:hover { background-color: #0098ff; }
+            QPushButton:disabled { background-color: #444444; color: #888888; }
             QSlider::groove:horizontal { height: 6px; background: #333333; border-radius: 3px; }
             QSlider::sub-page:horizontal { background: #007acc; border-radius: 3px; }
             QSlider::handle:horizontal { background: #ffffff; width: 14px; margin-top: -4px; margin-bottom: -4px; border-radius: 7px; }
@@ -84,6 +86,13 @@ class MainWindow(QMainWindow):
         self.recalibrate_btn = QPushButton("Recalibrate Baseline")
         self.recalibrate_btn.clicked.connect(self.recalibrate_baseline)
 
+        self.record_btn = QPushButton("Record Session")
+        self.record_btn.clicked.connect(self.start_recording)
+
+        self.stop_btn = QPushButton("Stop")
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(self.stop_recording)
+
         self.sidebar_layout.addWidget(self.port_label)
         self.sidebar_layout.addWidget(self.port_combo)
         self.sidebar_layout.addWidget(self.connect_btn)
@@ -92,6 +101,9 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.sensitivity_slider)
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.recalibrate_btn)
+        self.sidebar_layout.addSpacing(15)
+        self.sidebar_layout.addWidget(self.record_btn)
+        self.sidebar_layout.addWidget(self.stop_btn)
 
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
@@ -117,6 +129,9 @@ class MainWindow(QMainWindow):
         self.current_baseline = 0
         self.manual_baseline = False
 
+        self.recorded_session = []
+        self.is_recording = False
+
         pen_filtered = pg.mkPen(color=(0, 255, 100), width=3)
         pen_baseline = pg.mkPen(color=(255, 215, 0), width=2, style=Qt.DashLine)
 
@@ -124,6 +139,17 @@ class MainWindow(QMainWindow):
         self.curve_baseline = self.plot_widget.plot(self.data_baseline, pen=pen_baseline, name="Baseline")
 
         self.serial_thread = None
+
+    def start_recording(self):
+        self.recorded_session = []
+        self.is_recording = True
+        self.record_btn.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+
+    def stop_recording(self):
+        self.is_recording = False
+        self.record_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
 
     def update_sensitivity_label(self, value):
         self.sensitivity_label.setText(f"Sensitivity: {value}%")
@@ -167,6 +193,11 @@ class MainWindow(QMainWindow):
             self.current_baseline = baseline_val
         else:
             baseline_val = self.current_baseline
+
+        if self.is_recording:
+            record_entry = dict(data)
+            record_entry["timestamp"] = time.time()
+            self.recorded_session.append(record_entry)
 
         self.data_filtered.append(filtered_val)
         if len(self.data_filtered) > self.max_points:
