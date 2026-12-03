@@ -1,9 +1,10 @@
 import sys
 import json
 import time
+import csv
 import serial
 import serial.tools.list_ports
-from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QPalette, QColor
 import pyqtgraph as pg
@@ -150,6 +151,22 @@ class MainWindow(QMainWindow):
         self.is_recording = False
         self.record_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
+        if self.recorded_session:
+            file_path, _ = QFileDialog.getSaveFileName(self, "Save Session", "session.csv", "CSV Files (*.csv);;All Files (*)")
+            if file_path:
+                try:
+                    with open(file_path, "w", newline="", encoding="utf-8") as f:
+                        writer = csv.writer(f)
+                        writer.writerow(["Idő", "Raw", "Filtered", "Baseline"])
+                        for entry in self.recorded_session:
+                            writer.writerow([
+                                entry.get("timestamp", ""),
+                                entry.get("raw", ""),
+                                entry.get("filtered", ""),
+                                entry.get("baseline", "")
+                            ])
+                except Exception:
+                    pass
 
     def update_sensitivity_label(self, value):
         self.sensitivity_label.setText(f"Sensitivity: {value}%")
