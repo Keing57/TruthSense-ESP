@@ -4,7 +4,7 @@ import time
 import csv
 import serial
 import serial.tools.list_ports
-from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog, QListWidget, QInputDialog
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QPalette, QColor
 import pyqtgraph as pg
@@ -60,6 +60,9 @@ class MainWindow(QMainWindow):
             QSlider::groove:horizontal { height: 6px; background: #333333; border-radius: 3px; }
             QSlider::sub-page:horizontal { background: #007acc; border-radius: 3px; }
             QSlider::handle:horizontal { background: #ffffff; width: 14px; margin-top: -4px; margin-bottom: -4px; border-radius: 7px; }
+            QListWidget { background-color: #2b2b2b; color: #ffffff; border: 1px solid #444; border-radius: 4px; }
+            QListWidget::item { padding: 4px; }
+            QListWidget::item:selected { background-color: #007acc; }
         """)
 
         central_widget = QWidget()
@@ -69,7 +72,7 @@ class MainWindow(QMainWindow):
         self.sidebar_widget = QWidget()
         self.sidebar_layout = QVBoxLayout(self.sidebar_widget)
         self.sidebar_layout.setAlignment(Qt.AlignTop)
-        self.sidebar_widget.setFixedWidth(220)
+        self.sidebar_widget.setFixedWidth(240)
 
         self.port_label = QLabel("COM Port:")
         self.port_combo = QComboBox()
@@ -98,6 +101,9 @@ class MainWindow(QMainWindow):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop_recording)
 
+        self.questions_label = QLabel("Questions:")
+        self.questions_list = QListWidget()
+
         self.sidebar_layout.addWidget(self.port_label)
         self.sidebar_layout.addWidget(self.port_combo)
         self.sidebar_layout.addWidget(self.connect_btn)
@@ -111,6 +117,9 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.record_btn)
         self.sidebar_layout.addWidget(self.stop_btn)
+        self.sidebar_layout.addSpacing(15)
+        self.sidebar_layout.addWidget(self.questions_label)
+        self.sidebar_layout.addWidget(self.questions_list)
 
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
@@ -149,10 +158,16 @@ class MainWindow(QMainWindow):
         self.serial_thread = None
 
     def mark_question(self):
-        pos = len(self.data_filtered) - 1
-        line = pg.InfiniteLine(pos=pos, angle=90, pen=pg.mkPen(color=(0, 150, 255), width=2))
-        self.plot_widget.addItem(line)
-        self.marker_lines.append(line)
+        text, ok = QInputDialog.getText(self, "Question Asked", "Enter question:")
+        if ok:
+            pos = len(self.data_filtered) - 1
+            line = pg.InfiniteLine(pos=pos, angle=90, pen=pg.mkPen(color=(0, 150, 255), width=2))
+            self.plot_widget.addItem(line)
+            self.marker_lines.append(line)
+
+            timestamp_str = time.strftime("%H:%M:%S")
+            display_text = f"[{timestamp_str}] {text}" if text else f"[{timestamp_str}] Question"
+            self.questions_list.addItem(display_text)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Space:
