@@ -87,6 +87,10 @@ class MainWindow(QMainWindow):
         self.recalibrate_btn = QPushButton("Recalibrate Baseline")
         self.recalibrate_btn.clicked.connect(self.recalibrate_baseline)
 
+        self.mark_btn = QPushButton("Mark Question")
+        self.mark_btn.setShortcut("Space")
+        self.mark_btn.clicked.connect(self.mark_question)
+
         self.record_btn = QPushButton("Record Session")
         self.record_btn.clicked.connect(self.start_recording)
 
@@ -102,6 +106,8 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.sensitivity_slider)
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.recalibrate_btn)
+        self.sidebar_layout.addSpacing(15)
+        self.sidebar_layout.addWidget(self.mark_btn)
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.record_btn)
         self.sidebar_layout.addWidget(self.stop_btn)
@@ -132,6 +138,7 @@ class MainWindow(QMainWindow):
 
         self.recorded_session = []
         self.is_recording = False
+        self.marker_lines = []
 
         pen_filtered = pg.mkPen(color=(0, 255, 100), width=3)
         pen_baseline = pg.mkPen(color=(255, 215, 0), width=2, style=Qt.DashLine)
@@ -140,6 +147,18 @@ class MainWindow(QMainWindow):
         self.curve_baseline = self.plot_widget.plot(self.data_baseline, pen=pen_baseline, name="Baseline")
 
         self.serial_thread = None
+
+    def mark_question(self):
+        pos = len(self.data_filtered) - 1
+        line = pg.InfiniteLine(pos=pos, angle=90, pen=pg.mkPen(color=(0, 150, 255), width=2))
+        self.plot_widget.addItem(line)
+        self.marker_lines.append(line)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Space:
+            self.mark_question()
+        else:
+            super().keyPressEvent(event)
 
     def start_recording(self):
         self.recorded_session = []
@@ -219,6 +238,15 @@ class MainWindow(QMainWindow):
         self.data_filtered.append(filtered_val)
         if len(self.data_filtered) > self.max_points:
             self.data_filtered.pop(0)
+            remaining_markers = []
+            for line in self.marker_lines:
+                new_pos = line.getPos()[0] - 1
+                if new_pos >= 0:
+                    line.setPos(new_pos)
+                    remaining_markers.append(line)
+                else:
+                    self.plot_widget.removeItem(line)
+            self.marker_lines = remaining_markers
 
         self.data_baseline.append(baseline_val)
         if len(self.data_baseline) > self.max_points:
