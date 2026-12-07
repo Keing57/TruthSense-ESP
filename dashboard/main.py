@@ -147,6 +147,7 @@ class MainWindow(QMainWindow):
 
         self.recorded_session = []
         self.is_recording = False
+        self.pending_question = None
         self.marker_lines = []
 
         pen_filtered = pg.mkPen(color=(0, 255, 100), width=3)
@@ -166,8 +167,14 @@ class MainWindow(QMainWindow):
             self.marker_lines.append(line)
 
             timestamp_str = time.strftime("%H:%M:%S")
-            display_text = f"[{timestamp_str}] {text}" if text else f"[{timestamp_str}] Question"
+            question_str = text if text else "Question"
+            display_text = f"[{timestamp_str}] {question_str}"
             self.questions_list.addItem(display_text)
+
+            if self.is_recording and self.recorded_session:
+                self.recorded_session[-1]["notes"] = question_str
+            else:
+                self.pending_question = question_str
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Space:
@@ -178,6 +185,7 @@ class MainWindow(QMainWindow):
     def start_recording(self):
         self.recorded_session = []
         self.is_recording = True
+        self.pending_question = None
         self.record_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
 
@@ -191,13 +199,14 @@ class MainWindow(QMainWindow):
                 try:
                     with open(file_path, "w", newline="", encoding="utf-8") as f:
                         writer = csv.writer(f)
-                        writer.writerow(["Idő", "Raw", "Filtered", "Baseline"])
+                        writer.writerow(["Idő", "Raw", "Filtered", "Baseline", "Notes/Events"])
                         for entry in self.recorded_session:
                             writer.writerow([
                                 entry.get("timestamp", ""),
                                 entry.get("raw", ""),
                                 entry.get("filtered", ""),
-                                entry.get("baseline", "")
+                                entry.get("baseline", ""),
+                                entry.get("notes", "")
                             ])
                 except Exception:
                     pass
@@ -248,6 +257,11 @@ class MainWindow(QMainWindow):
         if self.is_recording:
             record_entry = dict(data)
             record_entry["timestamp"] = time.time()
+            if self.pending_question:
+                record_entry["notes"] = self.pending_question
+                self.pending_question = None
+            else:
+                record_entry["notes"] = ""
             self.recorded_session.append(record_entry)
 
         self.data_filtered.append(filtered_val)
