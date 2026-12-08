@@ -49,20 +49,97 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("TruthSense Polygraph")
-        self.resize(1000, 600)
+        self.resize(1050, 650)
         self.setStyleSheet("""
-            QMainWindow { background-color: #1e1e1e; color: #ffffff; }
-            QLabel { color: #ffffff; font-size: 12px; }
-            QComboBox { background-color: #2b2b2b; color: #ffffff; padding: 6px; border: 1px solid #444; border-radius: 4px; }
-            QPushButton { background-color: #007acc; color: #ffffff; padding: 8px; border: none; border-radius: 4px; font-weight: bold; }
-            QPushButton:hover { background-color: #0098ff; }
-            QPushButton:disabled { background-color: #444444; color: #888888; }
-            QSlider::groove:horizontal { height: 6px; background: #333333; border-radius: 3px; }
-            QSlider::sub-page:horizontal { background: #007acc; border-radius: 3px; }
-            QSlider::handle:horizontal { background: #ffffff; width: 14px; margin-top: -4px; margin-bottom: -4px; border-radius: 7px; }
-            QListWidget { background-color: #2b2b2b; color: #ffffff; border: 1px solid #444; border-radius: 4px; }
-            QListWidget::item { padding: 4px; }
-            QListWidget::item:selected { background-color: #007acc; }
+            QMainWindow {
+                background-color: #121212;
+            }
+            QWidget {
+                color: #e0e0e0;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                font-size: 13px;
+            }
+            QPushButton {
+                background-color: #2a2a2a;
+                color: #ffffff;
+                border: 1px solid #3d3d3d;
+                border-radius: 6px;
+                padding: 8px 14px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background-color: #007acc;
+                border-color: #0098ff;
+            }
+            QPushButton:pressed {
+                background-color: #005999;
+            }
+            QPushButton:disabled {
+                background-color: #1c1c1c;
+                color: #555555;
+                border-color: #282828;
+            }
+            QComboBox {
+                background-color: #222222;
+                color: #ffffff;
+                border: 1px solid #3d3d3d;
+                border-radius: 6px;
+                padding: 6px 10px;
+            }
+            QComboBox:hover {
+                border-color: #007acc;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 20px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #222222;
+                color: #ffffff;
+                selection-background-color: #007acc;
+                border: 1px solid #3d3d3d;
+                border-radius: 4px;
+            }
+            QSlider::groove:horizontal {
+                height: 6px;
+                background: #2b2b2b;
+                border-radius: 3px;
+            }
+            QSlider::sub-page:horizontal {
+                background: #007acc;
+                border-radius: 3px;
+            }
+            QSlider::handle:horizontal {
+                background: #e0e0e0;
+                width: 14px;
+                margin-top: -4px;
+                margin-bottom: -4px;
+                border-radius: 7px;
+            }
+            QSlider::handle:horizontal:hover {
+                background: #0098ff;
+            }
+            QListWidget {
+                background-color: #1a1a1a;
+                color: #e0e0e0;
+                border: 1px solid #333333;
+                border-radius: 6px;
+                padding: 4px;
+            }
+            QListWidget::item {
+                padding: 6px;
+                border-radius: 4px;
+            }
+            QListWidget::item:hover {
+                background-color: #282828;
+            }
+            QListWidget::item:selected {
+                background-color: #007acc;
+                color: #ffffff;
+            }
+            QLabel {
+                color: #cccccc;
+            }
         """)
 
         central_widget = QWidget()
@@ -126,11 +203,15 @@ class MainWindow(QMainWindow):
 
         self.status_label = QLabel("STATUS: NORMAL")
         self.status_label.setAlignment(Qt.AlignCenter)
-        self.status_label.setStyleSheet("background-color: #2b2b2b; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
+        self.status_label.setStyleSheet("background-color: #1e1e1e; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 10px; border-radius: 6px; border: 1px solid #333333;")
 
         self.plot_widget = pg.PlotWidget()
-        self.plot_widget.setBackground("#121212")
+        self.plot_widget.setBackground("#161616")
         self.plot_widget.showGrid(x=True, y=True, alpha=0.3)
+        self.plot_widget.getPlotItem().getAxis('bottom').setPen(pg.mkPen(color='#aaaaaa', width=1))
+        self.plot_widget.getPlotItem().getAxis('left').setPen(pg.mkPen(color='#aaaaaa', width=1))
+        self.plot_widget.getPlotItem().getAxis('bottom').setTextPen('#cccccc')
+        self.plot_widget.getPlotItem().getAxis('left').setTextPen('#cccccc')
         self.plot_widget.addLegend()
 
         right_layout.addWidget(self.status_label)
@@ -293,12 +374,12 @@ class MainWindow(QMainWindow):
 
         if is_lie:
             self.status_label.setText("LIE DETECTED!")
-            self.status_label.setStyleSheet("background-color: #d32f2f; color: #ffffff; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
+            self.status_label.setStyleSheet("background-color: #d32f2f; color: #ffffff; font-size: 18px; font-weight: bold; padding: 10px; border-radius: 6px; border: 1px solid #ff4d4d;")
             self.plot_widget.setBackground("#3b1111")
         else:
             self.status_label.setText("STATUS: NORMAL")
-            self.status_label.setStyleSheet("background-color: #2b2b2b; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 8px; border-radius: 6px;")
-            self.plot_widget.setBackground("#121212")
+            self.status_label.setStyleSheet("background-color: #1e1e1e; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 10px; border-radius: 6px; border: 1px solid #333333;")
+            self.plot_widget.setBackground("#161616")
 
     def closeEvent(self, event):
         if self.serial_thread and self.serial_thread.isRunning():
