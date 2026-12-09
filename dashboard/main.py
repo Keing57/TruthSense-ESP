@@ -178,8 +178,12 @@ class MainWindow(QMainWindow):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop_recording)
 
+        self.autoscroll_btn = QPushButton("Pause Auto-Scroll")
+        self.autoscroll_btn.clicked.connect(self.toggle_autoscroll)
+
         self.questions_label = QLabel("Questions:")
         self.questions_list = QListWidget()
+        self.questions_list.itemClicked.connect(self.jump_to_question)
 
         self.sidebar_layout.addWidget(self.port_label)
         self.sidebar_layout.addWidget(self.port_combo)
@@ -195,6 +199,8 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.record_btn)
         self.sidebar_layout.addWidget(self.stop_btn)
         self.sidebar_layout.addSpacing(15)
+        self.sidebar_layout.addWidget(self.autoscroll_btn)
+        self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.questions_label)
         self.sidebar_layout.addWidget(self.questions_list)
 
@@ -208,6 +214,12 @@ class MainWindow(QMainWindow):
         self.plot_widget = pg.PlotWidget()
         self.plot_widget.setBackground("#161616")
         self.plot_widget.showGrid(x=True, y=True, alpha=0.3)
+        self.plot_widget.setMouseEnabled(x=True, y=True)
+        self.plot_widget.getViewBox().setMouseMode(pg.ViewBox.PanMode)
+        try:
+            self.plot_widget.getViewBox().sigRangeChangedManually.connect(self.on_range_changed_manually)
+        except Exception:
+            pass
         self.plot_widget.getPlotItem().getAxis('bottom').setPen(pg.mkPen(color='#aaaaaa', width=1))
         self.plot_widget.getPlotItem().getAxis('left').setPen(pg.mkPen(color='#aaaaaa', width=1))
         self.plot_widget.getPlotItem().getAxis('bottom').setTextPen('#cccccc')
@@ -220,32 +232,60 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.sidebar_widget)
         main_layout.addWidget(right_widget, stretch=1)
 
-        self.max_points = 200
-        self.data_filtered = [0] * self.max_points
-        self.data_baseline = [0] * self.max_points
+        self.window_size = 200
+        self.data_filtered = []
+        self.data_baseline = []
         self.current_baseline = 0
         self.manual_baseline = False
+        self.autoscroll = True
 
         self.recorded_session = []
         self.is_recording = False
         self.pending_question = None
         self.marker_lines = []
+        self.question_positions = []
 
         pen_filtered = pg.mkPen(color=(0, 255, 100), width=3)
         pen_baseline = pg.mkPen(color=(255, 215, 0), width=2, style=Qt.DashLine)
 
-        self.curve_filtered = self.plot_widget.plot(self.data_filtered, pen=pen_filtered, name="Filtered")
-        self.curve_baseline = self.plot_widget.plot(self.data_baseline, pen=pen_baseline, name="Baseline")
+        self.curve_filtered = self.plot_widget.plot([], pen=pen_filtered, name="Filtered")
+        self.curve_baseline = self.plot_widget.plot([], pen=pen_baseline, name="Baseline")
+
+        self.plot_widget.setXRange(0, self.window_size, padding=0)
 
         self.serial_thread = None
+
+    def on_range_changed_manually(self, *args):
+        if self.autoscroll:
+            self.autoscroll = False
+            self.autoscroll_btn.setText("Resume Auto-Scroll")
+
+    def toggle_autoscroll(self):
+        self.autoscroll = not self.autoscroll
+        if self.autoscroll:
+            self.autoscroll_btn.setText("Pause Auto-Scroll")
+            if self.data_filtered:
+                total = len(self.data_filtered)
+                self.plot_widget.setXRange(max(0, total - self.window_size), max(self.window_size, total), padding=0)
+        else:
+            self.autoscroll_btn.setText("Resume Auto-Scroll")
+
+    def jump_to_question(self, item):
+        row = self.questions_list.row(item)
+        if 0 <= row < len(self.question_positions):
+            q_pos = self.question_positions[row]
+            self.autoscroll = False
+            self.autoscroll_btn.setText("Resume Auto-Scroll")
+            self.plot_widget.setXRange(max(0, q_pos - 100), q_pos + 100, padding=0)
 
     def mark_question(self):
         text, ok = QInputDialog.getText(self, "Question Asked", "Enter question:")
         if ok:
-            pos = len(self.data_filtered) - 1
+            pos = max(0, len(self.data_filtered) - 1)
             line = pg.InfiniteLine(pos=pos, angle=90, pen=pg.mkPen(color=(0, 150, 255), width=2))
             self.plot_widget.addItem(line)
             self.marker_lines.append(line)
+            self.question_positions.append(pos)
 
             timestamp_str = time.strftime("%H:%M:%S")
             question_str = text if text else "Question"
@@ -301,7 +341,7 @@ class MainWindow(QMainWindow):
             new_baseline = sum(recent_data) / len(recent_data)
             self.current_baseline = new_baseline
             self.manual_baseline = True
-            self.data_baseline = [new_baseline] * len(self.data_baseline)
+            self.data_baseline = [new_baseline] * len(self.data_filtered)
             self.curve_baseline.setData(self.data_baseline)
 
     def refresh_ports(self):
@@ -346,24 +386,16 @@ class MainWindow(QMainWindow):
             self.recorded_session.append(record_entry)
 
         self.data_filtered.append(filtered_val)
-        if len(self.data_filtered) > self.max_points:
-            self.data_filtered.pop(0)
-            remaining_markers = []
-            for line in self.marker_lines:
-                new_pos = line.getPos()[0] - 1
-                if new_pos >= 0:
-                    line.setPos(new_pos)
-                    remaining_markers.append(line)
-                else:
-                    self.plot_widget.removeItem(line)
-            self.marker_lines = remaining_markers
-
         self.data_baseline.append(baseline_val)
-        if len(self.data_baseline) > self.max_points:
-            self.data_baseline.pop(0)
 
         self.curve_filtered.setData(self.data_filtered)
         self.curve_baseline.setData(self.data_baseline)
+
+        if self.autoscroll:
+            total = len(self.data_filtered)
+            xmin = max(0, total - self.window_size)
+            xmax = max(self.window_size, total)
+            self.plot_widget.setXRange(xmin, xmax, padding=0)
 
         threshold_pct = self.sensitivity_slider.value() / 100.0
         is_lie = False
