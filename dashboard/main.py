@@ -4,7 +4,7 @@ import time
 import csv
 import serial
 import serial.tools.list_ports
-from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog, QListWidget, QInputDialog
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog, QListWidget, QInputDialog, QCheckBox
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QPalette, QColor
 import pyqtgraph as pg
@@ -119,6 +119,26 @@ class MainWindow(QMainWindow):
             QSlider::handle:horizontal:hover {
                 background: #0098ff;
             }
+            QCheckBox {
+                color: #e0e0e0;
+                font-size: 13px;
+                font-weight: 600;
+                spacing: 8px;
+            }
+            QCheckBox::indicator {
+                width: 18px;
+                height: 18px;
+                background-color: #222222;
+                border: 1px solid #3d3d3d;
+                border-radius: 4px;
+            }
+            QCheckBox::indicator:hover {
+                border-color: #007acc;
+            }
+            QCheckBox::indicator:checked {
+                background-color: #007acc;
+                border-color: #0098ff;
+            }
             QListWidget {
                 background-color: #1a1a1a;
                 color: #e0e0e0;
@@ -178,8 +198,9 @@ class MainWindow(QMainWindow):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop_recording)
 
-        self.autoscroll_btn = QPushButton("Pause Auto-Scroll")
-        self.autoscroll_btn.clicked.connect(self.toggle_autoscroll)
+        self.autoscroll_checkbox = QCheckBox("Auto-Scroll")
+        self.autoscroll_checkbox.setChecked(True)
+        self.autoscroll_checkbox.stateChanged.connect(self.on_autoscroll_changed)
 
         self.questions_label = QLabel("Questions:")
         self.questions_list = QListWidget()
@@ -199,7 +220,7 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.record_btn)
         self.sidebar_layout.addWidget(self.stop_btn)
         self.sidebar_layout.addSpacing(15)
-        self.sidebar_layout.addWidget(self.autoscroll_btn)
+        self.sidebar_layout.addWidget(self.autoscroll_checkbox)
         self.sidebar_layout.addSpacing(15)
         self.sidebar_layout.addWidget(self.questions_label)
         self.sidebar_layout.addWidget(self.questions_list)
@@ -237,7 +258,7 @@ class MainWindow(QMainWindow):
         self.data_baseline = []
         self.current_baseline = 0
         self.manual_baseline = False
-        self.autoscroll = True
+        self.updating_range = False
 
         self.recorded_session = []
         self.is_recording = False
@@ -256,27 +277,29 @@ class MainWindow(QMainWindow):
         self.serial_thread = None
 
     def on_range_changed_manually(self, *args):
-        if self.autoscroll:
-            self.autoscroll = False
-            self.autoscroll_btn.setText("Resume Auto-Scroll")
+        if not self.updating_range and self.autoscroll_checkbox.isChecked():
+            self.autoscroll_checkbox.setChecked(False)
 
-    def toggle_autoscroll(self):
-        self.autoscroll = not self.autoscroll
-        if self.autoscroll:
-            self.autoscroll_btn.setText("Pause Auto-Scroll")
+    def on_autoscroll_changed(self, state):
+        if self.autoscroll_checkbox.isChecked():
             if self.data_filtered:
                 total = len(self.data_filtered)
-                self.plot_widget.setXRange(max(0, total - self.window_size), max(self.window_size, total), padding=0)
-        else:
-            self.autoscroll_btn.setText("Resume Auto-Scroll")
+                self.updating_range = True
+                try:
+                    self.plot_widget.setXRange(max(0, total - self.window_size), max(self.window_size, total), padding=0)
+                finally:
+                    self.updating_range = False
 
     def jump_to_question(self, item):
         row = self.questions_list.row(item)
         if 0 <= row < len(self.question_positions):
             q_pos = self.question_positions[row]
-            self.autoscroll = False
-            self.autoscroll_btn.setText("Resume Auto-Scroll")
-            self.plot_widget.setXRange(max(0, q_pos - 100), q_pos + 100, padding=0)
+            self.autoscroll_checkbox.setChecked(False)
+            self.updating_range = True
+            try:
+                self.plot_widget.setXRange(max(0, q_pos - 100), q_pos + 100, padding=0)
+            finally:
+                self.updating_range = False
 
     def mark_question(self):
         text, ok = QInputDialog.getText(self, "Question Asked", "Enter question:")
@@ -391,11 +414,15 @@ class MainWindow(QMainWindow):
         self.curve_filtered.setData(self.data_filtered)
         self.curve_baseline.setData(self.data_baseline)
 
-        if self.autoscroll:
+        if self.autoscroll_checkbox.isChecked():
             total = len(self.data_filtered)
             xmin = max(0, total - self.window_size)
             xmax = max(self.window_size, total)
-            self.plot_widget.setXRange(xmin, xmax, padding=0)
+            self.updating_range = True
+            try:
+                self.plot_widget.setXRange(xmin, xmax, padding=0)
+            finally:
+                self.updating_range = False
 
         threshold_pct = self.sensitivity_slider.value() / 100.0
         is_lie = False
