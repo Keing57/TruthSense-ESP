@@ -4,13 +4,14 @@ import time
 import csv
 import serial
 import serial.tools.list_ports
-from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog, QListWidget, QInputDialog, QCheckBox
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QComboBox, QPushButton, QLabel, QSlider, QFileDialog, QListWidget, QInputDialog, QCheckBox, QMessageBox
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QPalette, QColor
 import pyqtgraph as pg
 
 class SerialThread(QThread):
     data_received = pyqtSignal(dict)
+    connection_lost = pyqtSignal(str)
 
     def __init__(self, port="COM3", baudrate=115200):
         super().__init__()
@@ -21,11 +22,19 @@ class SerialThread(QThread):
 
     def run(self):
         self.running = True
+        disconnect_detected = False
+        error_msg = ""
         try:
             self.serial_conn = serial.Serial(self.port, self.baudrate, timeout=1)
             while self.running:
                 if self.serial_conn and self.serial_conn.is_open:
-                    line = self.serial_conn.readline().decode("utf-8", errors="ignore").strip()
+                    try:
+                        line = self.serial_conn.readline().decode("utf-8", errors="ignore").strip()
+                    except (serial.SerialException, OSError) as e:
+                        if self.running:
+                            disconnect_detected = True
+                            error_msg = str(e)
+                        break
                     if line:
                         try:
                             data = json.loads(line)
@@ -33,16 +42,31 @@ class SerialThread(QThread):
                                 self.data_received.emit(data)
                         except json.JSONDecodeError:
                             pass
+        except (serial.SerialException, OSError) as e:
+            if self.running:
+                disconnect_detected = True
+                error_msg = str(e)
         except Exception:
             pass
         finally:
-            if self.serial_conn and self.serial_conn.is_open:
-                self.serial_conn.close()
+            self.running = False
+            if self.serial_conn:
+                try:
+                    if self.serial_conn.is_open:
+                        self.serial_conn.close()
+                except Exception:
+                    pass
+        if disconnect_detected:
+            self.connection_lost.emit(error_msg)
 
     def stop(self):
         self.running = False
-        if self.serial_conn and self.serial_conn.is_open:
-            self.serial_conn.close()
+        if self.serial_conn:
+            try:
+                if self.serial_conn.is_open:
+                    self.serial_conn.close()
+            except Exception:
+                pass
         self.wait()
 
 class MainWindow(QMainWindow):
@@ -51,7 +75,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("TruthSense Polygraph")
         self.resize(1050, 650)
         self.setStyleSheet("""
-            QMainWindow {
+            QMainWindow, QDialog, QMessageBox {
                 background-color: #121212;
             }
             QWidget {
@@ -386,9 +410,18 @@ class MainWindow(QMainWindow):
                 port = "COM3"
             self.serial_thread = SerialThread(port=port)
             self.serial_thread.data_received.connect(self.handle_data)
+            self.serial_thread.connection_lost.connect(self.handle_connection_lost)
             self.serial_thread.start()
             self.connect_btn.setText("Disconnect")
             self.port_combo.setEnabled(False)
+
+    def handle_connection_lost(self, error_msg):
+        if self.serial_thread and self.serial_thread.isRunning():
+            self.serial_thread.stop()
+        self.connect_btn.setText("Connect")
+        self.port_combo.setEnabled(True)
+        self.refresh_ports()
+        QMessageBox.warning(self, "Kapcsolati Hiba", "Megszakadt a kapcsolat a hardverrel!")
 
     def handle_data(self, data):
         filtered_val = data.get("filtered", data.get("raw", 0))
