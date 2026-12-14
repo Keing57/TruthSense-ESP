@@ -8,14 +8,28 @@ int readIndex = 0;
 long total = 0;
 int average = 0;
 int baseline = 0;
+unsigned long lastSampleTime = 0;
+const unsigned long SAMPLE_INTERVAL = 50;
+
+int readOptimizedADC(int pin) {
+  int sum = 0;
+  for (int i = 0; i < 4; i++) {
+    sum += analogRead(pin);
+    delayMicroseconds(50);
+  }
+  return sum >> 2;
+}
 
 void setup() {
   Serial.begin(115200);
+  analogReadResolution(12);
+  analogSetPinAttenuation(SENSOR_PIN, ADC_11db);
+
   unsigned long startTime = millis();
   unsigned long count = 0;
   unsigned long sum = 0;
   while (millis() - startTime < 5000) {
-    sum += analogRead(SENSOR_PIN);
+    sum += readOptimizedADC(SENSOR_PIN);
     count++;
     delay(10);
   }
@@ -29,20 +43,23 @@ void setup() {
 }
 
 void loop() {
-  int rawValue = analogRead(SENSOR_PIN);
-  total = total - readings[readIndex];
-  readings[readIndex] = rawValue;
-  total = total + readings[readIndex];
-  readIndex = (readIndex + 1) % WINDOW_SIZE;
-  average = total / WINDOW_SIZE;
+  unsigned long currentMillis = millis();
+  if (currentMillis - lastSampleTime >= SAMPLE_INTERVAL) {
+    lastSampleTime = currentMillis;
 
-  Serial.print("{\"raw\": ");
-  Serial.print(rawValue);
-  Serial.print(", \"filtered\": ");
-  Serial.print(average);
-  Serial.print(", \"baseline\": ");
-  Serial.print(baseline);
-  Serial.println("}");
+    int rawValue = readOptimizedADC(SENSOR_PIN);
+    total = total - readings[readIndex];
+    readings[readIndex] = rawValue;
+    total = total + readings[readIndex];
+    readIndex = (readIndex + 1) % WINDOW_SIZE;
+    average = total / WINDOW_SIZE;
 
-  delay(50);
+    Serial.print("{\"raw\": ");
+    Serial.print(rawValue);
+    Serial.print(", \"filtered\": ");
+    Serial.print(average);
+    Serial.print(", \"baseline\": ");
+    Serial.print(baseline);
+    Serial.println("}");
+  }
 }

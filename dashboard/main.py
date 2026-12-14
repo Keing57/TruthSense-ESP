@@ -17,5 +17,6 @@ if __name__ == "__main__":
     palette.setColor(QPalette.ButtonText, Qt.white)
     app.setPalette(palette)
     window = MainWindow()
+    app.aboutToQuit.connect(window.cleanup)
     window.show()
     sys.exit(app.exec_())

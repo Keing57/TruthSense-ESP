@@ -215,6 +215,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(right_widget, stretch=1)
 
         self.window_size = 200
+        self.max_history = 10000
         self.data_filtered = []
         self.data_baseline = []
         self.current_baseline = 0
@@ -288,7 +289,7 @@ class MainWindow(QMainWindow):
             super().keyPressEvent(event)
 
     def start_recording(self):
-        self.recorded_session = []
+        self.recorded_session.clear()
         self.is_recording = True
         self.pending_question = None
         self.record_btn.setEnabled(False)
@@ -381,6 +382,10 @@ class MainWindow(QMainWindow):
         self.data_filtered.append(filtered_val)
         self.data_baseline.append(baseline_val)
 
+        if len(self.data_filtered) > self.max_history:
+            self.data_filtered.pop(0)
+            self.data_baseline.pop(0)
+
         self.curve_filtered.setData(self.data_filtered)
         self.curve_baseline.setData(self.data_baseline)
 
@@ -410,7 +415,15 @@ class MainWindow(QMainWindow):
             self.status_label.setStyleSheet("background-color: #1e1e1e; color: #00ffcc; font-size: 18px; font-weight: bold; padding: 10px; border-radius: 6px; border: 1px solid #333333;")
             self.plot_widget.setBackground("#161616")
 
+    def cleanup(self):
+        if self.serial_thread:
+            if self.serial_thread.isRunning():
+                self.serial_thread.stop()
+            self.serial_thread = None
+        self.recorded_session.clear()
+        self.data_filtered.clear()
+        self.data_baseline.clear()
+
     def closeEvent(self, event):
-        if self.serial_thread and self.serial_thread.isRunning():
-            self.serial_thread.stop()
+        self.cleanup()
         event.accept()

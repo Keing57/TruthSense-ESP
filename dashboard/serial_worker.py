@@ -49,6 +49,7 @@ class SerialThread(QThread):
                         self.serial_conn.close()
                 except Exception:
                     pass
+                self.serial_conn = None
         if disconnect_detected:
             self.connection_lost.emit(error_msg)
 
@@ -60,4 +61,6 @@ class SerialThread(QThread):
                     self.serial_conn.close()
             except Exception:
                 pass
-        self.wait()
+        if not self.wait(1500):
+            self.terminate()
+            self.wait(500)
