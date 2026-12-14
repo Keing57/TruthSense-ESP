@@ -5,15 +5,17 @@ from PyQt5.QtCore import Qt
 from ui_main import MainWindow
 
 if __name__ == "__main__":
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     palette = QPalette()
-    palette.setColor(QPalette.Window, QColor(30, 30, 30))
+    palette.setColor(QPalette.Window, QColor(18, 20, 24))
     palette.setColor(QPalette.WindowText, Qt.white)
-    palette.setColor(QPalette.Base, QColor(25, 25, 25))
-    palette.setColor(QPalette.AlternateBase, QColor(35, 35, 35))
+    palette.setColor(QPalette.Base, QColor(24, 27, 32))
+    palette.setColor(QPalette.AlternateBase, QColor(32, 36, 42))
     palette.setColor(QPalette.Text, Qt.white)
-    palette.setColor(QPalette.Button, QColor(35, 35, 35))
+    palette.setColor(QPalette.Button, QColor(34, 38, 46))
     palette.setColor(QPalette.ButtonText, Qt.white)
     app.setPalette(palette)
     window = MainWindow()
